@@ -18,36 +18,16 @@ function run(files) {
   return ctx.window;
 }
 
-// Configuración que en el artefacto estaba escrita dentro de index.html
-const SUBJECTS = {
-  orto: {
-    files: ["fc.js", "data.js"], FC: "FC", BANCO: "BANCO", TEMAS: "TEMAS",
-    nombre: "Ortodoncia 4", corto: "Orto 4", color: "orto",
-    examen: { fecha: "2026-12-22", hora: "8:00–9:45", provisional: false },
-    inicio: "2026-12-06", imgDir: "img", teoDir: "teoria", legacyKey: "orto4-srs-v1",
-    hot: { urg: 1, atm: 1, dap: 1, age: 1, rec: 1 },
-    TN: { cir: "Cirugía ortognática", atm: "ATM", urg: "Urgencias", per: "Perio-orto", dap: "DAPs", int: "Interdisciplinar y anclaje", age: "Agenesias e implantes", rec: "Recidiva y retención", iat: "Iatrogenia" },
-    teo: [["c1","cir","Cirugía ortognática y diagnóstico","Camuflaje o cirugía, descompensar, férulas"],["c2","int","Ortodoncia en adultos y preprotésica","Objetivos realistas, enderezar molares, extrusión"],["c3","atm","ATM y ortodoncia","La ecuación del TTM, desviación vs deflexión, 2·4·5"],["c4","per","Perio-orto","Cuándo empezar, papila, recesiones de Miller"],["c5","int","Hueso, anclaje esquelético y corticotomías","Microtornillos, RAP, hueso tras la extracción"],["c6","age","Agenesias de laterales","Abrir o cerrar, implante en crecimiento"],["c7","dap","Alteraciones del desarrollo (DAPs)","Qué buscar a cada edad, anquilosis, canino"],["c8","urg","Urgencias en ortodoncia","Inmediata o mediata, ingestión y aspiración"],["c9","iat","Iatrogenia","Mancha blanca, reabsorción radicular, IPR"],["c10","rec","Recidiva y retención","Fibras, retenedores, cuándo acaba el crecimiento"],["apA","","Artículos y números clave","Para la última semana"]],
-    pod: { c1: [["c1","Límites entre camuflaje y cirugía ortognática","22:15"]], c2: [["c2","Ortodoncia en adultos y biomecánica preprotésica","21:28","Larga"],["c2b","Claves de la ortodoncia en adultos","14:06","Corta"]], c3: [["c3","Claves diagnósticas de los trastornos temporomandibulares","25:07","Larga"],["c3b","Claves de la ATM en Ortodoncia","14:53","Corta"]], c6: [["c6","Tratamiento de la agenesia de incisivos laterales","16:39"]], c7: [["c7","Alteraciones del desarrollo dentario","26:54"]], c8: [["c8","Urgencias y emergencias en ortodoncia","24:45"]], c9: [["c9","Claves sobre iatrogenia en ortodoncia","16:06"]], c10: [["c10","Claves de retención y recidiva ortodóncica","13:17"]] },
-    src: "fichas de las síntesis de Notion y preguntas tipo test del examen interactivo (exámenes 2019-24 con sus fotos y radiografías reales, más preguntas nuevas de los apuntes, Chiara y los artículos)",
-  },
-  odp: {
-    files: ["odp/fc.js", "odp/data.js", "odp/extra.js"], FC: "ODP_FC", BANCO: "ODP_BANCO", TEMAS: "ODP_TEMAS",
-    nombre: "Odontopediatría 4", corto: "ODP 4", color: "odp",
-    examen: { fecha: "2027-01-15", hora: "8:00–9:45", provisional: true },
-    inicio: "2026-12-06", imgDir: "odp/img", teoDir: "odp/teoria", legacyKey: "odp4-srs-v1",
-    hot: { rno: 1, far: 1 },
-    teo: [["o1","far","Farmacología y anestesia","Dosis en ml, carpules, ¿antibiótico sí o no?"],["o2","pul","Tratamientos pulpares","Pulpotomía o pulpectomía, sangrado, materiales"],["o3","opg","OPG y mantenedores","Edad dental, agenesias, qué mantenedor"],["o4","tra","Traumatismos en dentición temporal","Luxaciones, intrusión, fractura radicular"],["o5","rno","Rehabilitación neuro-oclusal (RNO)","AFMP, leyes de Planas, pistas directas"]],
-    pod: {},
-    src: "fichas de los apuntes de Notion y Chiara y preguntas tipo test del examen de Odontopediatría (exámenes 2015-23 con sus fotos, periapicales y OPG reales, más preguntas nuevas de los apuntes)",
-  },
-};
+// La configuración (nombres, temas, fechas) está en legacy/subjects.config.json, fuera del repo.
+const SUBJECTS = JSON.parse(fs.readFileSync(L("subjects.config.json"), "utf8"));
+
 
 const read = p => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null);
 fs.mkdirSync(OUT, { recursive: true });
 const index = [];
 
 for (const [id, S] of Object.entries(SUBJECTS)) {
+  if (id.startsWith("_")) continue;
   const w = run(S.files);
   const fc = w[S.FC], banco = w[S.BANCO];
   if (!Array.isArray(fc) || !Array.isArray(banco)) throw new Error(`${id}: no se encontraron las fichas o el banco`);
@@ -81,14 +61,33 @@ for (const [id, S] of Object.entries(SUBJECTS)) {
     fc, banco, teoria,
     imagenes: [...imgs].filter(n => !missing.includes(n)).sort(),
   };
+  // Esquemas interactivos de teoría: son contenido de clase, así que viajan en el paquete
+  // (Supabase, tras el código de clase) y no en el código público de la app.
+  if (JSON.stringify(teoria).includes("data-viz"))
+    bundle.viz = ["teoria.js", "teoria-c1.js", "teoria-ix.js"].map(f => fs.readFileSync(L(f), "utf8")).join("\n;\n");
   fs.writeFileSync(path.join(dir, "bundle.json"), JSON.stringify(bundle));
   const nq = banco.filter(q => q.c !== "dud").length;
   console.log(`${id}: ${fc.length} fichas, ${nq} preguntas (+${banco.length - nq} sin respuesta fiable), ${Object.keys(teoria).length} temas de teoría, ${bundle.imagenes.length} imágenes` + (missing.length ? `, FALTAN: ${missing.join(", ")}` : ""));
   index.push({ id, nombre: S.nombre, corto: S.corto, color: S.color, examen: S.examen });
 }
 
-// Próximamente (sin contenido todavía)
-index.push({ id: "legal", nombre: "Odontología Legal y Forense", corto: "Legal y Forense", color: "legal", examen: { fecha: "2027-01-07", hora: "18:00–20:00", provisional: false }, vacia: true });
-index.push({ id: "gero", nombre: "Gerodontología", corto: "Gero", color: "gero", examen: { fecha: "2027-01-11", hora: "15:00–17:00", provisional: false }, vacia: true });
+for (const p of SUBJECTS._proximamente || []) index.push({ ...p, vacia: true });
 fs.writeFileSync(path.join(OUT, "asignaturas.json"), JSON.stringify(index, null, 1));
 console.log("Listo:", OUT);
+
+// Un archivo por asignatura para importarlo desde la app (pantalla de administración):
+// el paquete + sus imágenes en base64. Va a dist/, fuera del repo.
+const DIST = path.join(ROOT, "dist");
+fs.mkdirSync(DIST, { recursive: true });
+for (const s of index) {
+  if (s.vacia) continue;
+  const dir = path.join(OUT, s.id);
+  const bundle = JSON.parse(fs.readFileSync(path.join(dir, "bundle.json"), "utf8"));
+  const imagenes = {};
+  for (const n of bundle.imagenes) imagenes[n] = fs.readFileSync(path.join(dir, "img", n + ".jpg")).toString("base64");
+  const pack = { formato: "repaso-paquete/1", asignatura: bundle, imagenes, examen: s.examen, resumen: { nombre: s.nombre, corto: s.corto, color: s.color } };
+  const f = path.join(DIST, `${s.id}.repaso.json`);
+  fs.writeFileSync(f, JSON.stringify(pack));
+  console.log(`Paquete: dist/${s.id}.repaso.json (${(fs.statSync(f).size / 1048576).toFixed(1)} MB)`);
+}
+fs.writeFileSync(path.join(DIST, "proximamente.json"), JSON.stringify(index.filter(s => s.vacia)));
