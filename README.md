@@ -12,7 +12,7 @@ El código es público; **el contenido de clase no**: vive en Supabase, tras el 
 2. **Authentication → Sign In / Providers → Allow anonymous sign-ins**: activado.
 3. **SQL Editor**: pega y ejecuta `supabase/schema.sql`.
 4. **Project Settings → API**: copia la *Project URL* y la clave *anon public* en `app/config.js`.
-5. Publica la carpeta `app/` (GitHub Pages: Settings → Pages → rama `main`, carpeta `/app`, o con una acción).
+5. **Settings → Pages → Source: «GitHub Actions»**. Cada push a `main` publica `app/` (`.github/workflows/pages.yml`).
 6. Abre la app → «Crear una clase nueva» → elige el código de clase. Quedas como admin.
 7. ☰ → Administrar la clase → «Importar asignatura» con `dist/orto.repaso.json` y `dist/odp.repaso.json`.
    Ahí mismo: formato del examen, «próximamente» (Legal, Gero) y pódcasts.
