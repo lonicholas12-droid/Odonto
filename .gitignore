@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+# Contenido de clase: NUNCA en el repo (el repo es público). Vive en Supabase, tras el código de clase.
+legacy/
+content/
+dist/
